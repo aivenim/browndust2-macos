@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BrownDust II — WebView Login Viewer</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 8px 14px; background: #1f1f23; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 10px; font-size: 13px; flex-wrap: wrap; }
+  #status { font-weight: 600; color: #7ee787; }
+  #status.err { color: #ff7b72; }
+  select, button { padding: 4px 10px; border-radius: 5px; border: 1px solid #444; background: #2d2d35; color: #fff; cursor: pointer; font-size: 12px; max-width: 320px; }
+  button:hover { background: #3b3b45; }
+  main { flex: 1; display: flex; align-items: center; justify-content: center; overflow: auto; position: relative; outline: none; }
+  #screen { max-width: 100%; max-height: 100%; background: #fff; box-shadow: 0 8px 32px rgba(0,0,0,0.6); cursor: default; user-select: none; -webkit-user-drag: none; }
+  #keytrap { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
+</style>
+</head>
+<body>
+<header>
+  <span>BrownDust II WebView</span>
+  <span id="status">Connecting...</span>
+  <select id="tabs" title="Switch WebView tab"></select>
+  <button id="reconnect">Reconnect</button>
+  <span style="color:#999;font-size:12px;">Click inside page to type (Cmd+A &amp; Cmd+V supported).</span>
+</header>
+<main id="stage" tabindex="0">
+  <img id="screen" draggable="false" alt="Waiting for WebView frame..." />
+</main>
+<textarea id="keytrap" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+<script>
+const statusEl = document.getElementById("status");
+const imgEl = document.getElementById("screen");
+const keytrap = document.getElementById("keytrap");
+const tabsEl = document.getElementById("tabs");
+
+let ws = null;
+let cmdId = 1;
+let devW = 0, devH = 0;
+let gotScreencastFrame = false;
+let fallbackTimer = null;
+const screenshotIds = new Set();
+
+function send(method, params = {}) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return null;
+  const id = cmdId++;
+  ws.send(JSON.stringify({ id, method, params }));
+  return id;
+}
+
+function requestScreenshot() {
+  const id = send("Page.captureScreenshot", { format: "png" });
+  if (id !== null) screenshotIds.add(id);
+}
+
+function setStatus(msg, isErr = false) {
+  statusEl.textContent = msg;
+  statusEl.className = isErr ? "err" : "";
+}
+
+async function resolveWsUrl(preferredWs = null) {
+  const res = await fetch("/targets");
+  if (!res.ok) throw new Error("Could not reach WebView targets (" + res.status + ")");
+  const list = await res.json();
+  const pages = list.filter(t => t.type === "page" && t.webSocketDebuggerUrl);
+  const prev = preferredWs || tabsEl.value;
+
+  tabsEl.innerHTML = "";
+  for (const p of pages) {
+    const opt = document.createElement("option");
+    opt.value = p.webSocketDebuggerUrl;
+    opt.textContent = (p.title || p.url || p.id).slice(0, 60);
+    tabsEl.appendChild(opt);
+  }
+  if (!pages.length) throw new Error("No active WebView page — click a web login button in game");
+
+  const chosen =
+    (prev && pages.find(p => p.webSocketDebuggerUrl === prev)) ||
+    pages.find(p => (p.url || "").includes("appleid.apple.com")) ||
+    pages[0];
+  tabsEl.value = chosen.webSocketDebuggerUrl;
+  return chosen.webSocketDebuggerUrl;
+}
+
+function stopFallback() {
+  if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+}
+
+async function connect(preferredWs = null) {
+  stopFallback();
+  gotScreencastFrame = false;
+  if (ws) { try { ws.close(); } catch {} ws = null; }
+  try {
+    setStatus("Discovering WebView...");
+    const wsUrl = await resolveWsUrl(preferredWs);
+    setStatus("Connecting...");
+    ws = new WebSocket(wsUrl);
+    ws.onopen = () => {
+      setStatus("Connected — Sign in below");
+      send("Page.enable");
+      send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+      requestScreenshot();
+      fallbackTimer = setInterval(() => {
+        if (gotScreencastFrame) { stopFallback(); return; }
+        requestScreenshot();
+      }, 400);
+    };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.method === "Page.screencastFrame") {
+        gotScreencastFrame = true;
+        stopFallback();
+        const { data, metadata, sessionId } = msg.params;
+        send("Page.screencastFrameAck", { sessionId });
+        if (metadata && metadata.deviceWidth) devW = metadata.deviceWidth;
+        if (metadata && metadata.deviceHeight) devH = metadata.deviceHeight;
+        imgEl.src = "data:image/png;base64," + data;
+      } else if (msg.id && screenshotIds.has(msg.id)) {
+        screenshotIds.delete(msg.id);
+        if (msg.result && msg.result.data) {
+          imgEl.src = "data:image/png;base64," + msg.result.data;
+        }
+      }
+    };
+    ws.onclose = () => {
+      stopFallback();
+      setStatus("Disconnected (webview closed or signed in!)", true);
+    };
+    ws.onerror = () => {
+      stopFallback();
+      setStatus("WebSocket error — click Reconnect", true);
+    };
+  } catch (e) {
+    setStatus(e.message || "Connection failed", true);
+  }
+}
+
+function mapCoords(e) {
+  const rect = imgEl.getBoundingClientRect();
+  const w = devW || imgEl.naturalWidth || rect.width || 1280;
+  const h = devH || imgEl.naturalHeight || rect.height || 720;
+  if (!rect.width || !rect.height) return { x: 0, y: 0 };
+  return {
+    x: Math.round((e.clientX - rect.left) * (w / rect.width)),
+    y: Math.round((e.clientY - rect.top) * (h / rect.height)),
+  };
+}
+
+function mouseButton(b) {
+  return b === 2 ? "right" : b === 1 ? "middle" : "left";
+}
+
+function scheduleFallbackRefresh() {
+  if (!gotScreencastFrame) setTimeout(requestScreenshot, 80);
+}
+
+imgEl.addEventListener("mousedown", (e) => {
+  e.preventDefault();
+  keytrap.focus();
+  const { x, y } = mapCoords(e);
+  send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: mouseButton(e.button), clickCount: 1 });
+});
+
+imgEl.addEventListener("mouseup", (e) => {
+  e.preventDefault();
+  const { x, y } = mapCoords(e);
+  send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: mouseButton(e.button), clickCount: 1 });
+  scheduleFallbackRefresh();
+});
+
+let lastMove = 0;
+imgEl.addEventListener("mousemove", (e) => {
+  const now = performance.now();
+  if (now - lastMove < 30) return;
+  lastMove = now;
+  const { x, y } = mapCoords(e);
+  send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: e.buttons ? "left" : "none" });
+});
+
+imgEl.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const { x, y } = mapCoords(e);
+  send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: e.deltaX, deltaY: e.deltaY });
+  scheduleFallbackRefresh();
+}, { passive: false });
+
+const SPECIAL_KEYS = {
+  Enter: { code: "Enter", key: "Enter", vk: 13, text: "\r" },
+  Backspace: { code: "Backspace", key: "Backspace", vk: 8 },
+  Tab: { code: "Tab", key: "Tab", vk: 9 },
+  Escape: { code: "Escape", key: "Escape", vk: 27 },
+  Delete: { code: "Delete", key: "Delete", vk: 46 },
+  ArrowLeft: { code: "ArrowLeft", key: "ArrowLeft", vk: 37 },
+  ArrowUp: { code: "ArrowUp", key: "ArrowUp", vk: 38 },
+  ArrowRight: { code: "ArrowRight", key: "ArrowRight", vk: 39 },
+  ArrowDown: { code: "ArrowDown", key: "ArrowDown", vk: 40 },
+};
+
+function mods(e) {
+  return (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
+}
+
+window.addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+    e.preventDefault();
+    send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
+    send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
+    scheduleFallbackRefresh();
+    return;
+  }
+  const sp = SPECIAL_KEYS[e.key];
+  if (sp) {
+    e.preventDefault();
+    send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk, modifiers: mods(e) });
+    if (sp.text) send("Input.dispatchKeyEvent", { type: "char", text: sp.text, windowsVirtualKeyCode: sp.vk });
+    send("Input.dispatchKeyEvent", { type: "keyUp", key: sp.key, code: sp.code, windowsVirtualKeyCode: sp.vk, modifiers: mods(e) });
+    scheduleFallbackRefresh();
+    return;
+  }
+  if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault();
+    send("Input.insertText", { text: e.key });
+    scheduleFallbackRefresh();
+  }
+});
+
+window.addEventListener("paste", (e) => {
+  const text = (e.clipboardData || window.clipboardData).getData("text");
+  if (text) {
+    e.preventDefault();
+    send("Input.insertText", { text });
+    scheduleFallbackRefresh();
+  }
+});
+
+tabsEl.addEventListener("change", () => connect(tabsEl.value));
+document.getElementById("reconnect").addEventListener("click", () => connect(null));
+connect(null);
+</script>
+</body>
+</html>

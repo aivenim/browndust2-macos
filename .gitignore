@@ -1,0 +1,11 @@
+.DS_Store
+*.dmg
+*.app
+*.exe
+*.dll
+*.tied
+*.tied.dat
+*.tar.*
+*.log
+__pycache__/
+wineprefix/
