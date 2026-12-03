@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>BrownDust II — WebView Login Viewer</title>
+<title>BrownDust II WebView login viewer</title>
 <style>
   body { margin: 0; background: #111; color: #eee; font-family: -apple-system, BlinkMacSystemFont, sans-serif; display: flex; flex-direction: column; height: 100vh; }
   header { padding: 8px 14px; background: #1f1f23; border-bottom: 1px solid #333; display: flex; align-items: center; gap: 10px; font-size: 13px; flex-wrap: wrap; }
@@ -21,7 +21,7 @@
   <span id="status">Connecting...</span>
   <select id="tabs" title="Switch WebView tab"></select>
   <button id="reconnect">Reconnect</button>
-  <span style="color:#999;font-size:12px;">Click inside page to type (Cmd+A &amp; Cmd+V supported).</span>
+  <span style="color:#999;font-size:12px;">Click inside the page to type. Cmd+A and Cmd+V are supported.</span>
 </header>
 <main id="stage" tabindex="0">
   <img id="screen" draggable="false" alt="Waiting for WebView frame..." />
@@ -71,7 +71,7 @@ async function resolveWsUrl(preferredWs = null) {
     opt.textContent = (p.title || p.url || p.id).slice(0, 60);
     tabsEl.appendChild(opt);
   }
-  if (!pages.length) throw new Error("No active WebView page — click a web login button in game");
+  if (!pages.length) throw new Error("No active WebView page. Click a web login button in the game.");
 
   const chosen =
     (prev && pages.find(p => p.webSocketDebuggerUrl === prev)) ||
@@ -95,7 +95,7 @@ async function connect(preferredWs = null) {
     setStatus("Connecting...");
     ws = new WebSocket(wsUrl);
     ws.onopen = () => {
-      setStatus("Connected — Sign in below");
+      setStatus("Connected. Sign in below.");
       send("Page.enable");
       send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
       requestScreenshot();
@@ -123,11 +123,11 @@ async function connect(preferredWs = null) {
     };
     ws.onclose = () => {
       stopFallback();
-      setStatus("Disconnected (webview closed or signed in!)", true);
+      setStatus("Disconnected. WebView closed or sign-in finished.", true);
     };
     ws.onerror = () => {
       stopFallback();
-      setStatus("WebSocket error — click Reconnect", true);
+      setStatus("WebSocket error. Click Reconnect.", true);
     };
   } catch (e) {
     setStatus(e.message || "Connection failed", true);

@@ -162,24 +162,23 @@ codesign --force --deep -s - "$APP_PATH" 2>/dev/null || true
 cat << 'DONE'
 
 ========================================================================
-Installation complete!
+Installation complete.
 ========================================================================
-Launch BrownDust2 from /Applications/BrownDust2.app (1280x720 windowed).
-On first launch, log in to download the full ~20 GB PC assets.
+Launch BrownDust2 from /Applications/BrownDust2.app in a 1280x720 window.
+On first launch, sign in to download the full 20 GB PC asset pack.
 
-IMPORTANT — Signing in with Apple / Google:
-  Because macOS Wine D3D11 translators do not support Vuplex Chromium's
-  cross-process shared textures, the in-game webview popup appears blank.
-  When you click "Sign in with Apple" (or Google), BrownDust2.app will
-  automatically open http://127.0.0.1:9223/ in your browser so you can
-  see and complete login cleanly.
+Signing in with Apple or Google:
+  macOS Wine D3D11 translators do not support Vuplex Chromium's
+  cross-process shared textures, so the in-game webview popup stays blank.
+  When you click "Sign in with Apple" or Google, BrownDust2.app opens
+  http://127.0.0.1:9223/ in your browser so you can finish login there.
 
   If Apple shows "This Apple Account has been locked for security reasons":
-  1. Click "Unlock Account" in the viewer, then REFRESH the browser page
-     (or choose "Recover Your Apple Account" from the top tab dropdown,
-     or unlock via https://iforgot.apple.com in Safari / iOS).
+  1. Click "Unlock Account" in the viewer, then refresh the browser page,
+     pick "Recover Your Apple Account" from the top tab dropdown, or
+     unlock at https://iforgot.apple.com in Safari or on iOS.
   2. Complete Apple's unlock steps.
-  3. Close the white popup (x) in-game, click "Sign in with Apple" again,
+  3. Close the white popup in-game, click "Sign in with Apple" again,
      click "Reconnect" in the browser viewer, and sign back in.
 ========================================================================
 DONE
