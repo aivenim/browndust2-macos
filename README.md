@@ -2,6 +2,25 @@
 
 Run the official Windows PC client of Brown Dust 2 on Apple Silicon Macs with Wine Staging 11.21 and DXVK-macOS. The launcher downloads client updates from the NEOWIZ CDN, plays full audio, loads the full 20 GB PC asset pack, and opens a local browser bridge for Sign in with Apple and other web logins.
 
+## TL;DR for non-technical users
+
+This installer sets up the Windows PC version of Brown Dust 2 on an Apple Silicon Mac. You need macOS 13 or newer and at least 25 GB of free storage.
+
+1. Open the **Terminal** app (`Cmd+Space`, type `Terminal`, press `Return`).
+2. Paste this command into Terminal and press `Return`:
+
+```bash
+git clone https://github.com/aivenim/browndust2-macos.git && cd browndust2-macos && ./install.sh
+```
+
+3. Click **Install** if macOS prompts for Command Line Tools, then run the command again after it finishes. Wait until Terminal prints `Installation complete.`
+4. Open **Finder** and launch **BrownDust2** inside **Applications**. If macOS blocks the app the first time, right-click **BrownDust2** and click **Open**.
+5. Sign in and let the game download the 20 GB PC asset pack.
+6. If you use **Sign in with Apple**, the white box inside the game stays blank while your browser opens `http://127.0.0.1:9223/`. Sign in inside that browser tab instead. If Apple says your account is locked, click **Unlock Account**, refresh the browser page, finish the unlock check, and try **Sign in with Apple** again. See [If Apple locks your account](#if-apple-locks-your-account) for the full steps.
+7. If you buy anything in the store, checkout opens on Google Play in your Mac browser, and the item goes to your in-game Product Mailbox.
+
+To remove the app later, run `./uninstall.sh` inside the `browndust2-macos` folder. Read the sections below for disclaimers and troubleshooting.
+
 ## Disclaimers
 
 - This is an unofficial community project. NEOWIZ, GAMFS N, Apple, and Google do not endorse or support it.
