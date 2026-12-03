@@ -21,7 +21,7 @@ Tested on **Apple M1 Pro (16 GB RAM)**, **macOS 26.4.1**, **Rosetta 2**, **Wine 
 - **Auto-updates**: `BrownDust2.app` checks NEOWIZ's `game.json` manifest on launch and pulls new `.tied.dat` client patches automatically.
 - **Email login**: Works natively inside the game window.
 - **Sign in with Apple / Web logins**: Works via the automatic local WebView viewer (`http://127.0.0.1:9223/`).
-- **In-game purchases (Google Play)**: Google Play checkout/purchases work. *(Standard caveat: verify transactions normally through official Google/provider receipts.)*
+- **In-game purchases (Google Play)**: Payment goes through **Google Play** (`play.google.com` opens directly in your macOS browser) and delivered items appear straight in the in-game **Product Mailbox**. *(Standard caveat: verify transactions normally through official Google/provider receipts.)*
 - **Known minor limitation**: Pre-rendered video cutscenes using `WindowsVideoMedia` may fail under Wine GStreamer (`0x80070057`), which does not block gameplay, asset downloads, or logins.
 
 ---
@@ -81,8 +81,13 @@ Even if your Apple Account / iCloud password works fine on your Mac or iPhone, *
 
 ## Purchases (Google Play)
 
-- **Google Play** purchases work inside this setup.
-- **Note:** Always double-check payment popups, complete any 3DS/bank verification carefully, and confirm receipts directly in your Google Play order history.
+- **Payment goes through Google Play:** When you buy an item in-game, *Brown Dust 2* hands checkout off to **`play.google.com` in your macOS browser** (Safari/Chrome) using your Google Play payment methods, rather than an embedded in-game billing WebView.
+- Once completed, your purchase delivers directly to the in-game **Product Mailbox**.
+- **Disclaimer / safety note:** Always double-check payment popups, complete any 3DS/bank verification carefully, and confirm receipts directly in your official Google Play order history.
+
+| Google Play checkout in macOS browser | Delivered purchase in Product Mailbox |
+| :---: | :---: |
+| ![Google Play checkout in macOS browser](docs/images/google-play-checkout.jpg) | ![Delivered purchase in Brown Dust 2 Product Mailbox](docs/images/product-mailbox.jpg) |
 
 ---
 
